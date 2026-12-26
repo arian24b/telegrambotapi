@@ -16,28 +16,21 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Set up Visual Studio
-        run: |
-          choco install visualstudio2019community --package-parameters "--add Microsoft.VisualStudio.Component.VC.Tools.x86.x64"
-          choco install cmake
-
       - name: Install dependencies
-        run: |
-          choco install git
-          choco install cmake
-          choco install openssl
+        run: vcpkg install gperf openssl zlib --triplet x64-windows
 
       - name: Clone Telegram Bot API repository
         run: git clone --recursive https://github.com/tdlib/telegram-bot-api.git
 
-      - name: Build Telegram Bot API
+      - name: Configure Telegram Bot API
         run: |
-          cd telegram-bot-api
-          mkdir build
-          cd build
-          cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX:PATH=C:\telegram-bot-api ..
-          cmake --build . --target install
+          cmake -S telegram-bot-api -B build -A x64 `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            "-DGPERF_EXECUTABLE=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/tools/gperf/gperf.exe" `
+            "-DCMAKE_INSTALL_PREFIX=$env:RUNNER_TEMP/install"
+
+      - name: Build Telegram Bot API
+        run: cmake --build build --config Release --target install --parallel 2
 
       - name: Verify build
-        run: |
-          dir C:\telegram-bot-api\bin\telegram-bot-api*
+        run: '& "$env:RUNNER_TEMP/install/bin/telegram-bot-api.exe" --version'
