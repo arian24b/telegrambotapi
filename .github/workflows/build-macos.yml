@@ -14,48 +14,29 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Homebrew
-        run: |
-          /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-          brew install gperf cmake openssl
+        uses: actions/checkout@v7
 
       - name: Install dependencies
-        run: |
-          brew install gperf cmake openssl
+        run: brew install gperf cmake openssl@3
 
       - name: Clone Telegram Bot API repository
         run: git clone --recursive https://github.com/tdlib/telegram-bot-api.git
 
       - name: Build Telegram Bot API
+        env:
+          CC: clang
+          CXX: clang++
         run: |
-          cd telegram-bot-api
-          mkdir build
-          cd build
-          cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX:PATH=/usr/local ..
-          cmake --build . --target install
+          cmake -S telegram-bot-api -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/install"
+          cmake --build build --target install --parallel 3
 
       - name: Verify build
-        run: |
-          ls -l /usr/local/bin/telegram-bot-api*
+        run: '"$RUNNER_TEMP/install/bin/telegram-bot-api" --version'
 
       - name: Create GitHub Release
-        id: create_release
-        uses: softprops/action-gh-release@v1
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Release v1.0.${{ github.run_number }}
-          draft: false
-          prerelease: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        if: success()
-
-      - name: Upload release asset
-        uses: softprops/action-gh-release@v1
-        with:
-          files: /usr/local/bin/telegram-bot-api*
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        if: success()
+          files: ${{ runner.temp }}/install/bin/telegram-bot-api

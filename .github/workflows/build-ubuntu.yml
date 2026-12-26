@@ -1,4 +1,4 @@
-name: Build Telegram Bot API Server on Ubuntu 22
+name: Build Telegram Bot API Server on Ubuntu 24
 
 on:
   push:
@@ -10,29 +10,27 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get upgrade -y
-          sudo apt-get install -y make git zlib1g-dev libssl-dev gperf cmake clang
+          sudo apt-get install -y zlib1g-dev libssl-dev gperf cmake clang
 
       - name: Clone Telegram Bot API repository
         run: git clone --recursive https://github.com/tdlib/telegram-bot-api.git
 
       - name: Build Telegram Bot API
+        env:
+          CC: clang
+          CXX: clang++
         run: |
-          cd telegram-bot-api
-          mkdir build
-          cd build
-          cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX:PATH=/usr/local ..
-          cmake --build . --target install
+          cmake -S telegram-bot-api -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/install"
+          cmake --build build --target install --parallel 3
 
       - name: Verify build
-        run: |
-          ls -l /usr/local/bin/telegram-bot-api*
+        run: '"$RUNNER_TEMP/install/bin/telegram-bot-api" --version'
