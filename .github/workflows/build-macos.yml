@@ -8,6 +8,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: macos-latest
@@ -33,10 +36,26 @@ jobs:
       - name: Verify build
         run: '"$RUNNER_TEMP/install/bin/telegram-bot-api" --version'
 
-      - name: Create GitHub Release
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'push'
-        uses: softprops/action-gh-release@v3
+        with:
+          name: telegram-bot-api-macos
+          path: ${{ runner.temp }}/install/bin/telegram-bot-api
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: telegram-bot-api-macos
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Release v1.0.${{ github.run_number }}
-          files: ${{ runner.temp }}/install/bin/telegram-bot-api
+          files: telegram-bot-api
+          fail_on_unmatched_files: true
